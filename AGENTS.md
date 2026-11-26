@@ -15,6 +15,16 @@
 > in Markdown. In Python, place the code marker above the `def`/`class` and the
 > documentation marker above its docstring when both are generated.
 
+<!-- AI-generated documentation (not reviewed by a human) -->
+> ## 🚨 REQUIRED — SPECS ARE THE CONTRACT
+>
+> Before writing or changing any script, read the matching spec in `spec/`.
+> Created or modified code MUST conform to that spec's invocation, arguments,
+> environment, effects, exit codes, and policy. Never edit a spec to make
+> non-conforming code acceptable: fix the code instead. Change a spec only
+> when the user explicitly asks for a spec change. Verify conformance after
+> each change and report any mismatch rather than silently adjusting the spec.
+
 ## Clean code standards
 
 Clean code is easy for everyone on the team to understand, read, change,
