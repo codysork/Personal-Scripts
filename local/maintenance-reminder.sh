@@ -2,14 +2,15 @@
 # @file maintenance-reminder.sh
 # @author Cody Sork <codysork@gmail.com> with help from ChatGPT
 # @created 2026-11-01
-# @modified 2026-11-25
+# @modified 2026-11-30
 # @description Sends a notification when the computer or server is due for
 #              maintenance.
 #
-# A reminder becomes due once the maintenance interval has elapsed since the
-# timestamp stored in "last-reminder". When due, a "pending" marker is created
-# and the reminder repeats on every run until arch-maintenance.sh finishes and
-# resets the state.
+# A target is due once its record is at least DAYS_DUE old. A pending mark
+# makes the target due on every run until the maintenance script resets it.
+# AI-generated documentation (not reviewed by a human)
+# Missing or empty records are initialized to the current time and treated as
+# due immediately.
 #
 # Run:
 #   ./maintenance-reminder.sh
@@ -20,13 +21,21 @@
 set -uo pipefail
 
 #------------------------------------------------------------------------------
+# Constants
+#------------------------------------------------------------------------------
+
+# AI-generated code (unreviewed by a human)
+DEFAULT_DAYS_DUE=6
+MAX_DAYS_DUE=36500
+SECONDS_PER_DAY=86400
+
+STATE_VALUE=""
+STATE_CHECK_RESULT=""
+
+#------------------------------------------------------------------------------
 # Configuration helpers
 #------------------------------------------------------------------------------
 
-# @description Extracts config-file options from the script arguments, leaving
-#   all other arguments for the normal parser.
-# @param $@ Arguments passed to the script.
-# @return 0; sets CONFIG_FILE and SCRIPT_ARGS. Exits 2 for a missing value.
 parse_config_args() {
     CONFIG_FILE="${USER_SCRIPTS_CONFIG:-}"
     SCRIPT_ARGS=()
@@ -49,6 +58,10 @@ parse_config_args() {
                 fi
                 shift
                 ;;
+            -h|--help)
+                printf 'Usage: %s [-c|--config-file FILE] [-h|--help]\n' "$0"
+                exit 0
+                ;;
             *)
                 SCRIPT_ARGS+=("$1")
                 shift
@@ -57,27 +70,9 @@ parse_config_args() {
     done
 }
 
-# @description Prints usage and exits when a help option is present.
-# @param $@ Arguments remaining after config extraction.
-# @return Does not return when help is requested; exits 0.
-show_help_if_requested() {
-    local arg
-
-    for arg in "$@"; do
-        case "$arg" in
-            -h|--help)
-                printf 'Usage: %s [-c|--config-file FILE] [-h|--help]\n' "$0"
-                exit 0
-                ;;
-        esac
-    done
-}
-
 # @description Finds the first readable config file in the installed, legacy,
 #   and repository locations, in that order.
 # @param $1 Repository root, where the config template lives in local/config.
-# @return 0; prints the chosen path, or returns 1 and prints nothing if none
-#   is readable.
 resolve_config_file() {
     local repo_dir=$1
     local config_dir="${XDG_CONFIG_HOME:-$HOME/.config}/user-scripts"
@@ -102,7 +97,7 @@ resolve_config_file() {
 # @return 0; a requested but unreadable file is reported and exits 1.
 load_config() {
     local repo_dir=$1
-    local path=$CONFIG_FILE
+    local path=${CONFIG_FILE:-}
 
     if [[ -z "$path" ]]; then
         path=$(resolve_config_file "$repo_dir") || return 0
@@ -120,205 +115,195 @@ load_config() {
 }
 
 #------------------------------------------------------------------------------
-# Configuration
-#------------------------------------------------------------------------------
-
-parse_config_args "$@"
-set -- "${SCRIPT_ARGS[@]}"
-unset SCRIPT_ARGS
-
-show_help_if_requested "$@"
-
-# Load the master config. Environment variables override config values.
-REPO_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
-load_config "$REPO_DIR"
-unset CONFIG_FILE REPO_DIR
-
-#------------------------------------------------------------------------------
-# Constants
-#------------------------------------------------------------------------------
-
-NOTIFY_APP="maintenance-reminder.sh"
-
-LAST_REMINDER="$STATE_DIR/last-reminder"
-PENDING="$STATE_DIR/pending"
-
-LOCAL_DUE=0
-REMOTE_DUE=0
-LOCAL_STATUS="ok"
-REMOTE_STATUS="disabled"
-
-if [[ ! "$DAYS_DUE" =~ ^[0-9]+$ ]]; then
-    printf 'Invalid DAYS_DUE "%s"; using 6.\n' "$DAYS_DUE" >&2
-    DAYS_DUE=6
-fi
-
-NOW=$(date +%s)
-INTERVAL=$((DAYS_DUE * 86400))
-
-#------------------------------------------------------------------------------
 # Functions
 #------------------------------------------------------------------------------
 
-# @description Prints an informational line to stderr.
-# @param $1 Message to display.
-# @return 0.
 info() {
     printf '%s\n' "$1" >&2
 }
 
-# @description Prints a warning line to stderr.
-# @param $1 Message to display.
-# @return 0.
 warn() {
     printf 'WARNING: %s\n' "$1" >&2
 }
 
-# @description Prints an error line to stderr and stops the script.
-# @param $1 Message to display.
-# @return Does not return; exits 1.
 error() {
     printf 'ERROR: %s\n' "$1" >&2
     exit 1
 }
 
-# @description Reports whether a command is available, so missing notification
-#   or SSH tools can be handled without failing.
-# @param $1 Command name to look up in PATH.
-# @return 0 when found, 1 otherwise.
-has_command() {
-    command -v "$1" >/dev/null 2>&1
+clock() {
+    date +%s
 }
 
-# @description Displays a desktop notification and logs the same message
-# @param $1 Notification urgency (low, normal, critical)
-# @param $2 Notification title
-# @param $3 Notification body
-# @return 0; a missing or failing notify-send is only warned about.
-notify() {
+# @description Converts a day count to seconds, capping oversized values so
+#   the interval arithmetic stays bounded.
+# @param $1 Number of days.
+# @return 0; prints the interval in seconds.
+to_seconds() {
+    local days=$1
 
-    local urgency=$1
-    local title=$2
-    local body=$3
-
-    info "$title: $body"
-
-    if ! has_command notify-send; then
-        warn "notify-send is not installed; notification not displayed."
-        return 0
+    if (( 10#$days > MAX_DAYS_DUE )); then
+        printf 'DAYS_DUE "%s" exceeds %s; using %s.\n' \
+            "$days" "$MAX_DAYS_DUE" "$MAX_DAYS_DUE" >&2
+        days=$MAX_DAYS_DUE
     fi
 
-    notify-send \
-        -a "$NOTIFY_APP" \
-        -u "$urgency" \
-        "$title" \
-        "$body" ||
-        warn "notify-send failed; notification not displayed."
+    printf '%s\n' "$((10#$days * SECONDS_PER_DAY))"
 }
 
-# @description Runs a command on the remote server using non-interactive SSH,
-#   so maintenance checks never prompt for a password.
-# @param $@ Command and arguments to run on the remote host.
+# @description Loads config, applies defaults, validates DAYS_DUE, and chooses
+#   the local state paths.
+# @return 0; exits 1 when a requested config is unreadable.
+# AI-generated code (unreviewed by a human)
+read_settings() {
+    local repo_dir
+
+    repo_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+    load_config "$repo_dir"
+
+    DAYS_DUE=${DAYS_DUE:-$DEFAULT_DAYS_DUE}
+    SERVER=${SERVER-sork.local}
+    SERVER_USER=${SERVER_USER-cody}
+    SSH_TIMEOUT=${SSH_TIMEOUT:-5}
+    REMOTE_STATE_DIR=${REMOTE_STATE_DIR:-.local/state/arch-maintenance}
+    STATE_DIR=${STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/arch-maintenance}
+
+    LAST_REMINDER="$STATE_DIR/last-reminder"
+    PENDING="$STATE_DIR/pending"
+
+    if [[ ! "$DAYS_DUE" =~ ^[0-9]+$ ]]; then
+        printf 'Invalid DAYS_DUE "%s"; using %s.\n' \
+            "$DAYS_DUE" "$DEFAULT_DAYS_DUE" >&2
+        DAYS_DUE=$DEFAULT_DAYS_DUE
+    fi
+
+    if [[ -n "$SERVER" && -z "$SERVER_USER" ]]; then
+        warn "SERVER_USER is not set; skipping remote maintenance."
+        SERVER=""
+    fi
+}
+
+# @description Runs a command on the remote host with a non-interactive SSH
+#   connection.
+# @param $1 Remote host.
+# @param $@ Command and arguments to run remotely.
 # @return The ssh exit status.
+# AI-generated code (unreviewed by a human)
 remote_ssh() {
+    local address=$1
+    shift
 
     ssh \
         -o BatchMode=yes \
         -o ConnectTimeout="$SSH_TIMEOUT" \
-        "$SERVER_USER@$SERVER" "$@"
+        "$SERVER_USER@$address" "$@"
 }
 
-# @description Checks whether the server accepts a non-interactive SSH
-#   connection before any remote countdown work is attempted.
-# @return 0 when reachable, 1 otherwise.
-validate_server() {
+# @description Creates the target's state folder when it is missing.
+# @param $1 Target address: localhost or the remote host.
+# @return 0 when the folder exists; 1 when remote creation fails. Local
+#   creation failures exit via error.
+# AI-generated code (unreviewed by a human)
+conditional_make_state_folder() {
+    local address=$1
 
-    if ! remote_ssh true; then
-        return 1
+    if [[ "$address" == "localhost" ]]; then
+        if [[ ! -d "$STATE_DIR" ]]; then
+            info "Creating state directory: $STATE_DIR"
+
+            mkdir -p "$STATE_DIR" ||
+                error "Failed to create state directory: $STATE_DIR"
+        fi
+        return 0
     fi
 
-    info "Connected to server: $SERVER"
-    return 0
-}
-
-# @description Creates the local state directory on first run so countdown
-#   files can be written.
-# @return 0.
-confirm_state_dir() {
-
-    if [[ ! -d "$STATE_DIR" ]]; then
-        info "Creating state directory: $STATE_DIR"
-
-        mkdir -p "$STATE_DIR" ||
-            error "Failed to create state directory: $STATE_DIR"
-    fi
-}
-
-# @description Initializes the local countdown on first run by recording the
-#   current time; later runs compare against it.
-# @return 0.
-initialize_local_countdown() {
-
-    if [[ ! -f "$LAST_REMINDER" ]]; then
-        info "Initializing local maintenance countdown."
-
-        printf '%s\n' "$NOW" > "$LAST_REMINDER" ||
-            error "Failed to initialize local countdown."
-    fi
-}
-
-# @description Initializes the remote countdown on first run, leaving an
-#   existing remote timestamp untouched.
-# @return 0 when initialized or already present, 1 on SSH failure.
-initialize_remote_countdown() {
-
-    local output
-
-    output=$(remote_ssh bash -s -- "$REMOTE_STATE_DIR" <<'REMOTE'
+    remote_ssh "$address" bash -s -- "$REMOTE_STATE_DIR" <<'REMOTE'
 state_dir="$HOME/$1"
-last_reminder="$state_dir/last-reminder"
 
-if [[ -s "$last_reminder" ]]; then
-    printf 'Remote countdown already exists.\n'
-    exit 0
+if [[ ! -d "$state_dir" ]]; then
+    mkdir -p "$state_dir" || exit 1
 fi
-
-mkdir -p "$state_dir" || exit 1
-date +%s > "$last_reminder" || exit 1
-printf 'Remote countdown initialized.\n'
 REMOTE
-    ) || return 1
-
-    [[ -n "$output" ]] && info "$output"
-
-    return 0
 }
 
-# @description Retrieves the remote maintenance state.
-# @return 0; prints PENDING, MISSING, or the last maintenance timestamp.
-remote_status() {
+# @description Reads one target's pending marker or last-reminder value.
+# @param $1 Transport: file for localhost, ssh for the remote host.
+# @param $2 Target address.
+# @return 0 and prints pending, missing, or the stored timestamp; nonzero when
+#   a local file or SSH read fails.
+read_state() {
+    local transport=$1
+    local address=$2
+    local value
 
-    remote_ssh bash -s -- "$REMOTE_STATE_DIR" <<'REMOTE'
+    if [[ "$transport" == "file" ]]; then
+        if [[ -f "$PENDING" ]]; then
+            printf 'pending\n'
+        elif [[ -s "$LAST_REMINDER" ]]; then
+            value=$(<"$LAST_REMINDER") || return 1
+            printf '%s\n' "$value"
+        else
+            printf 'missing\n'
+        fi
+        return
+    fi
+
+    remote_ssh "$address" bash -s -- "$REMOTE_STATE_DIR" <<'REMOTE'
 state_dir="$HOME/$1"
 pending="$state_dir/pending"
 last_reminder="$state_dir/last-reminder"
 
 if [[ -f "$pending" ]]; then
-    printf 'PENDING\n'
-elif [[ -r "$last_reminder" ]]; then
-    cat "$last_reminder"
+    printf 'pending\n'
+elif [[ -s "$last_reminder" ]]; then
+    value=$(<"$last_reminder") || exit 1
+    printf '%s\n' "$value"
 else
-    printf 'MISSING\n'
+    printf 'missing\n'
 fi
 REMOTE
 }
 
-# @description Marks remote maintenance as pending so the reminder repeats
-#   until arch-maintenance.sh resets the state.
-# @return 0.
-mark_remote_pending() {
+# @description Creates a missing last-reminder record set to the current time.
+# @param $1 Transport: file for localhost, ssh for the remote host.
+# @param $2 Target address.
+# @param $3 Current Unix time.
+# @return 0 on success; local failures exit 1, remote failures return 1.
+initialize_record() {
+    local transport=$1
+    local address=$2
+    local now=$3
 
-    remote_ssh bash -s -- "$REMOTE_STATE_DIR" <<'REMOTE'
+    if [[ "$transport" == "file" ]]; then
+        printf '%s\n' "$now" > "$LAST_REMINDER" ||
+            error "Failed to initialize local countdown."
+        return 0
+    fi
+
+    remote_ssh "$address" bash -s -- "$REMOTE_STATE_DIR" "$now" <<'REMOTE'
+state_dir="$HOME/$1"
+
+mkdir -p "$state_dir" || exit 1
+printf '%s\n' "$2" > "$state_dir/last-reminder" || exit 1
+REMOTE
+}
+
+# @description Marks one target as pending so the reminder repeats until the
+#   maintenance script resets it.
+# @param $1 Transport: file for localhost, ssh for the remote host.
+# @param $2 Target address.
+# @return 0 on success; local failures exit 1, remote failures return 1.
+mark_pending() {
+    local transport=$1
+    local address=$2
+
+    if [[ "$transport" == "file" ]]; then
+        touch "$PENDING" ||
+            error "Could not mark local maintenance as pending."
+        return 0
+    fi
+
+    remote_ssh "$address" bash -s -- "$REMOTE_STATE_DIR" <<'REMOTE'
 state_dir="$HOME/$1"
 
 mkdir -p "$state_dir" || exit 1
@@ -326,244 +311,173 @@ touch "$state_dir/pending" || exit 1
 REMOTE
 }
 
-# @description Checks whether the maintenance interval has elapsed.
-# @param $1 Label used in warning messages.
-# @param $2 Previous maintenance timestamp.
-# @return 0 if maintenance is due, 1 if not due, 2 if the timestamp is invalid.
-check_due() {
-
-    local label=$1
-    local last=$2
-
-    if [[ ! "$last" =~ ^[0-9]+$ ]]; then
-        warn "$label: invalid timestamp '${last:-<empty>}'."
-        return 2
-    fi
-
-    if (( last > NOW )); then
-        warn "$label: timestamp is in the future."
-        return 2
-    fi
-
-    (( NOW - last >= INTERVAL ))
-}
-
-# @description Reads one target's maintenance state, reporting retrieval
-#   problems in the wording used for that target.
-# @param $1 Target name: Local or Remote.
-# @return 0; prints PENDING, MISSING, a timestamp, or the remote status output.
-maintenance_state() {
-
-    local target=$1
+# @description Checks one target's state and sets STATE_CHECK_RESULT to a
+#   token that notify can render.
+# @param $1 Target address: localhost or the remote host.
+# @param $2 Transport: file for localhost, ssh for the remote host.
+# @param $3 Current Unix time.
+# @param $4 Maintenance interval in seconds.
+# @return 0; problems are reported and reflected in STATE_CHECK_RESULT.
+# AI-generated code (unreviewed by a human)
+check() {
+    local address=$1
+    local transport=$2
+    local now=$3
+    local interval=$4
+    local label="Local maintenance"
     local last
 
-    if [[ "$target" == "Local" ]]; then
-        if [[ -f "$PENDING" ]]; then
-            printf 'PENDING\n'
-        elif read -r last < "$LAST_REMINDER" && [[ -n "$last" ]]; then
-            printf '%s\n' "$last"
-        else
+    if [[ "$address" != "localhost" ]]; then
+        label="Remote maintenance"
+    fi
+
+    if ! STATE_VALUE=$(read_state "$transport" "$address"); then
+        if [[ "$transport" == "file" ]]; then
             warn "Could not read local maintenance timestamp."
-            printf 'MISSING\n'
+        else
+            info "Server unavailable. Skipping remote maintenance check."
         fi
+        STATE_CHECK_RESULT="unreachable"
         return 0
     fi
 
-    if ! last=$(remote_status); then
-        warn "Could not retrieve remote maintenance status."
-        return 1
-    fi
-
-    if [[ "$last" == "MISSING" ]]; then
-        warn "Remote maintenance countdown is missing."
-    fi
-
-    printf '%s\n' "$last"
-}
-
-# @description Marks one target's maintenance as pending.
-# @param $1 Target name: Local or Remote.
-# @return 0 on success; local failures exit via error, remote failures return 1.
-mark_maintenance_pending() {
-
-    if [[ "$1" == "Local" ]]; then
-        touch "$PENDING" ||
-            error "Could not mark local maintenance as pending."
-        return 0
-    fi
-
-    if ! mark_remote_pending; then
-        warn "Could not mark remote maintenance as pending."
-        return 1
-    fi
-}
-
-# @description Applies the pending and missing state sentinels and updates the
-#   target's due flag and status.
-# @param $1 Target name: Local or Remote.
-# @param $2 Label used in the pending message.
-# @param $3 State value read for the target.
-# @return 0 when pending was handled, 1 when missing was handled,
-#   2 when the state is a timestamp and checking should continue.
-handle_state() {
-
-    local target=$1
-    local label=$2
-    local state=$3
-    local -n due="${target^^}_DUE"
-    local -n status="${target^^}_STATUS"
-
-    if [[ "$state" == "PENDING" ]]; then
+    if [[ "$STATE_VALUE" == "pending" ]]; then
         info "$label is already pending."
-        due=1
-        status="ok"
+        STATE_CHECK_RESULT="pending"
         return 0
     fi
 
-    if [[ "$state" == "MISSING" ]]; then
-        status="error"
-        return 1
+    if [[ -z "$STATE_VALUE" || "$STATE_VALUE" == "missing" ]]; then
+        info "$label record is missing; initializing and treating as due."
+
+        if ! initialize_record "$transport" "$address" "$now"; then
+            warn "Could not initialize remote maintenance countdown."
+            STATE_CHECK_RESULT="unreachable"
+            return 0
+        fi
+
+        if ! mark_pending "$transport" "$address"; then
+            warn "Could not mark remote maintenance as pending."
+            STATE_CHECK_RESULT="unreachable"
+            return 0
+        fi
+
+        info "$label is due."
+        STATE_CHECK_RESULT="due"
+        return 0
     fi
 
-    status="ok"
-    return 2
-}
-
-# @description Checks one target's maintenance state and updates its due flag
-#   and status.
-# @param $1 Target name: Local or Remote.
-# @return 0; problems are reported and reflected in <TARGET>_STATUS.
-check_maintenance() {
-
-    local target=$1
-    local label="$target maintenance"
-    local -n due="${target^^}_DUE"
-    local -n status="${target^^}_STATUS"
-    local state
-    local result
-
-    if ! state=$(maintenance_state "$target"); then
-        status="error"
-        return 1
+    if [[ ! "$STATE_VALUE" =~ ^[0-9]+$ ]]; then
+        warn "$label: invalid timestamp '$STATE_VALUE'."
+        STATE_CHECK_RESULT="invalid"
+        return 0
     fi
 
-    handle_state "$target" "$label" "$state"
-    result=$?
+    last=$((10#$STATE_VALUE))
 
-    if (( result != 2 )); then
-        return "$result"
+    if (( last > now )); then
+        warn "$label: timestamp is in the future."
+        STATE_CHECK_RESULT="future"
+        return 0
     fi
 
-    check_due "$label" "$state"
-    result=$?
-
-    if (( result == 2 )); then
-        status="error"
-        return 1
-    fi
-
-    if (( result == 1 )); then
+    if (( now - last < interval )); then
         info "$label is not due yet."
+        STATE_CHECK_RESULT="not-due"
         return 0
     fi
 
     info "$label is due."
 
-    if ! mark_maintenance_pending "$target"; then
-        status="error"
-        return 1
+    if ! mark_pending "$transport" "$address"; then
+        warn "Could not mark remote maintenance as pending."
+        STATE_CHECK_RESULT="unreachable"
+        return 0
     fi
 
-    due=1
+    STATE_CHECK_RESULT="due"
 }
 
-# @description Sends the notification for one maintenance target using a single
-#   wording pattern that names the target being checked.
-# @param $1 Target name used in the title: Local or Remote.
-# @param $2 Target address used in the message: localhost or $SERVER.
-# @param $3 1 when maintenance is due.
-# @param $4 Current status; only "ok" counts as healthy.
-# @return 0; the status returned by notify.
-notify_status() {
+# @description Logs one target's result and displays the matching desktop
+#   notification.
+# @param $1 Target address: localhost or the remote host.
+# @param $2 Result token from check.
+notify() {
+    local address=$1
+    local result=$2
+    local target="Local"
+    local urgency="low"
+    local title
+    local body
 
-    local target=$1
-    local address=$2
-    local due=$3
-    local status=$4
-    local urgency=low
-    local suffix=': Unknown'
-    local message
-
-    if (( due )); then
-        urgency=normal
-        suffix=' Due'
-        message="Time to run maintenance on $address."
-    elif [[ "$status" == "ok" ]]; then
-        suffix=': Good to Go!'
-        message="No maintenance is currently due on $address."
-    else
-        message="Could not determine maintenance status for $address."
+    if [[ "$address" != "localhost" ]]; then
+        target="Remote"
     fi
 
-    notify "$urgency" "$target Maintenance$suffix" "$message"
-}
+    case "$result" in
+        due|pending)
+            urgency="normal"
+            title="$target Maintenance Due"
+            body="Time to run maintenance on $address."
+            ;;
+        not-due)
+            title="$target Maintenance: Good to Go!"
+            body="No maintenance is currently due on $address."
+            ;;
+        *)
+            title="$target Maintenance: Unknown"
+            body="Could not determine maintenance status for $address."
+            ;;
+    esac
 
-# @description Sends the local maintenance notification with an urgency that
-#   reflects due, healthy, or unknown status.
-# @return 0.
-notify_local() {
+    info "$title: $body"
 
-    notify_status Local localhost "$LOCAL_DUE" "$LOCAL_STATUS"
-}
-
-# @description Sends the remote maintenance notification with an urgency that
-#   reflects due, healthy, or unknown status.
-# @return 0.
-notify_remote() {
-
-    notify_status Remote "$SERVER" "$REMOTE_DUE" "$REMOTE_STATUS"
-}
-
-# @description Sends reminders for all configured targets, including the
-#   remote one only when SERVER is set.
-# @return 0.
-send_notifications() {
-
-    notify_local
-
-    if [[ -n "$SERVER" ]]; then
-        notify_remote
+    if ! command -v notify-send >/dev/null 2>&1; then
+        warn "notify-send is not installed; notification not displayed."
+        return 0
     fi
+
+    notify-send \
+        -a "maintenance-reminder.sh" \
+        -u "$urgency" \
+        "$title" \
+        "$body" ||
+        warn "notify-send failed; notification not displayed."
 }
 
-# @description Prepares state, checks local and configured remote maintenance,
-#   and sends notifications summarizing both.
-# @return 0; status problems are warned about rather than propagated.
+#------------------------------------------------------------------------------
+# Main Flow
+#------------------------------------------------------------------------------
+
+# @description Checks the local target and the configured remote target, then
+#   sends one notification for each.
+# @return Does not return; exits 0 after sending notifications.
 main() {
+    local now
+    local interval
 
-    if [[ -n "$SERVER" && -z "$SERVER_USER" ]]; then
-        warn "SERVER_USER is not set; skipping remote maintenance."
-        SERVER=""
-    fi
+    read_settings
+    now=$(clock) || error "Could not read the current time."
+    interval=$(to_seconds "$DAYS_DUE")
 
-    confirm_state_dir
-    initialize_local_countdown
-    check_maintenance Local ||
-        warn "Local maintenance status could not be determined."
+    conditional_make_state_folder "localhost"
+    check localhost file "$now" "$interval"
+    notify localhost "$STATE_CHECK_RESULT"
 
     if [[ -n "$SERVER" ]]; then
-
-        if validate_server && initialize_remote_countdown; then
-            check_maintenance Remote ||
-                warn "Remote maintenance status could not be determined."
-        else
-            REMOTE_STATUS="error"
-            info "Server unavailable. Skipping remote maintenance check."
-        fi
-
+        conditional_make_state_folder "$SERVER"
+        check "$SERVER" ssh "$now" "$interval"
+        notify "$SERVER" "$STATE_CHECK_RESULT"
     fi
 
-    send_notifications
+    exit 0
 }
 
-main "$@"
+#------------------------------------------------------------------------------
+# Entry
+#------------------------------------------------------------------------------
+
+parse_config_args "$@"
+set -- "${SCRIPT_ARGS[@]}"
+unset SCRIPT_ARGS
+main

@@ -13,12 +13,15 @@ Use `suite.spec.json` as the suite’s behavioral contract and `suite.schema.jso
 2. Read the relevant script files and existing tests before changing anything.
 3. If either contract file is missing, report that. When asked to create it, use the project’s existing schema and spec format if available; otherwise propose the missing files before implementing behavior.
 
+<!-- AI-generated documentation (not reviewed by a human) -->
 ## Change workflow
 
-For a requested feature or fix:
+For a requested feature or fix, you may write a behavior-free skeleton before
+the spec: names, signatures, file layout, and TODO stubs. The spec must describe
+behavior before you implement it.
 
 1. Identify which script entries, arguments, environment variables, effects, exit codes, and tests are affected.
-2. Update `suite.spec.json` first to describe the requested behavior. Keep it valid JSON.
+2. Update `suite.spec.json` to describe the requested behavior. Keep it valid JSON.
 3. Check the change against the suite policy. Do not silently broaden `allowed_write_paths`, `allowed_hosts`, network access, `uses_sudo`, or destructive behavior. Call out policy changes explicitly.
 4. Implement the Bash changes to match the spec. Keep each script’s actual interface and side effects within its declared contract.
 5. Add or update tests for normal behavior, invalid input, and relevant failure cases.

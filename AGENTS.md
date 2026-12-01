@@ -18,12 +18,16 @@
 <!-- AI-generated documentation (not reviewed by a human) -->
 > ## 🚨 REQUIRED — SPECS ARE THE CONTRACT
 >
-> Before writing or changing any script, read the matching spec in `spec/`.
-> Created or modified code MUST conform to that spec's invocation, arguments,
-> environment, effects, exit codes, and policy. Never edit a spec to make
-> non-conforming code acceptable: fix the code instead. Change a spec only
+> Before writing or changing any script behavior, read the matching spec in
+> `spec/`. Created or modified behavior MUST conform to that spec's invocation,
+> arguments, environment, effects, exit codes, and policy. Never edit a spec to
+> make non-conforming code acceptable: fix the code instead. Change a spec only
 > when the user explicitly asks for a spec change. Verify conformance after
 > each change and report any mismatch rather than silently adjusting the spec.
+>
+> A behavior-free skeleton — names, signatures, file layout, and TODO stubs —
+> MAY be written before its spec. Write the spec before filling in behavior,
+> then make the implementation conform.
 
 ## Clean code standards
 

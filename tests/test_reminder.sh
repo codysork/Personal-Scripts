@@ -3,13 +3,15 @@
 #              remote checks are disabled unless a scenario explicitly sets
 #              SERVER.
 
-# @description Verifies that the first run, which initializes the countdown,
-#   reports a healthy local status instead of claiming maintenance is due.
+# AI-generated documentation (not reviewed by a human)
+# @description Verifies that the first run initializes a missing record and
+#   reports maintenance as due immediately.
 # @return Status of the final assertion: 0 on pass, 1 on failure.
-test_reminder_first_run_reports_ok() {
+# AI-generated code (unreviewed by a human)
+test_reminder_first_run_reports_due() {
     write_reminder_config "$SCRATCH/reminder.cfg"
     run_local_script maintenance-reminder.sh -c "$SCRATCH/reminder.cfg"
-    assert_contains "$(stderr_text)" "Local Maintenance: Good to Go!"
+    assert_contains "$(stderr_text)" "Local Maintenance Due"
 }
 
 # @description Verifies that the first run creates the last-reminder state
