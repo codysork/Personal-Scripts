@@ -52,13 +52,18 @@ installed, legacy, and repository config lookup applies. Environment variables
 still take precedence over values set by the loaded config. Note that the
 config is *sourced* as shell code, so only use files you trust.
 
-`maintenance-reminder.sh` remote checks are disabled by default; set `SERVER`
-to enable them, or use `SERVER=""` to disable them again.
+`maintenance-reminder.sh` checks `sork.local` by default; set `SERVER` to
+another host, or use `SERVER=""` to disable remote checks.
 
 <!-- AI-generated documentation (not reviewed by a human) -->
 Remote deployment targets are listed separately in `REMOTE_SERVERS`, an array
 of `user@host` strings. `REMOTE_INSTALL_DIR` sets the destination directory on
 each host and defaults to `/usr/local/bin`.
+
+<!-- AI-generated documentation (not reviewed by a human) -->
+Remote installs run `sudo install` over a non-interactive SSH session, so the
+remote account needs passwordless sudo. If it requires a sudo password, stage
+the file and install it manually.
 
 Uninstallation removes the local scripts and leaves the config file in place;
 remove it manually if desired. Remote copies are not removed by `uninstall.sh`.

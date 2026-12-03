@@ -183,9 +183,8 @@ logs its arguments.
     `Remote maintenance is due.` and a remote `pending` file.
 14. **Remote state missing.** Remove remote `last-reminder`. Expect
     `Remote maintenance countdown is missing.` and `Unknown`.
-15. **Default SERVER conflict.** No `SERVER` in the environment, repo config
-    loaded. Expect the ssh log to target `cody@sork.local`, which contradicts
-    README's "disabled by default" statement.
+15. **Default SERVER.** No `SERVER` in the environment, repo config loaded.
+    Expect the ssh log to target `cody@sork.local`, matching the README default.
 
 ## 4. P1 — git-checker and arch-maintenance
 
@@ -255,49 +254,60 @@ acceptable. Run as a normal user unless testing root refusal.
 13. **`-c` propagates.** Shim prints `$USER_SCRIPTS_CONFIG`; after
     `arch-maintenance.sh -c $S/gcfg` expect it to show `$S/gcfg`.
 
+<!-- AI-generated documentation (not reviewed by a human) -->
+### 4.3 arch-server-maintenance.sh
+
+Shim `pacman`, `checkupdates`, `paccache`, `systemctl`, `journalctl`, `btrfs`,
+`findmnt`, `fwupdmgr`, and `GIT_CHECKER`; point `BACKUP_DIR` and `STATE_DIR`
+into the scratch tree. Run as a normal user.
+
+1. **Completion clears pending.** Seed `$S/state/pending` and an old
+   `last-reminder`, then run to completion. Expect `MAINTENANCE COMPLETE` and no
+   `pending` file.
+2. **Completion refreshes timestamp.** Same setup. Expect `last-reminder` to
+   contain the current epoch rather than the old value.
+
 ## 5. Gaps and latent bugs worth pinning down
 
 These are observations from source inspection, not confirmed failures. Each has
 a scenario above; decide the intended behavior before turning any into a
 regression expectation.
 
-1. README says remote checks are disabled by default, but `config` sets
-   `SERVER="${SERVER-sork.local}"`, so a default run attempts SSH (scenario 44).
-2. Help text advertises `--wait-for-dbus`; the parser only accepts
+1. Help text advertises `--wait-for-dbus`; the parser only accepts
    `--wait-for-notification-daemon` (scenario 28).
-3. Backup cleanup removes `$ARCHIVE` rather than the `.tmp` file on tar
+2. Backup cleanup removes `$ARCHIVE` rather than the `.tmp` file on tar
    failure, and uses a literal `TEMP_ARCHIVE` string on verification failure
    (scenario 29).
-4. `git-checker.sh` returns the dirty flag regardless of ahead/behind status,
+3. `git-checker.sh` returns the dirty flag regardless of ahead/behind status,
    so those repos count as clean; the script also always exits 0, so
    `arch-maintenance.sh` cannot see failures from the real checker (47, 48, 66).
-5. `uninstall.sh` deletes files in nested directories of the current working
+4. `uninstall.sh` deletes files in nested directories of the current working
    directory instead of removing installed scripts from `/usr/local/bin`
    (scenarios 17–20).
-6. The `config` template's header comment still says `config.conf`; the scripts
+5. The `config` template's header comment still says `config.conf`; the scripts
    and README use `config`. Documentation-only.
-7. `XDG_CONFIG_HOME` inherited through `sudo` may point deployment at root's
+6. `XDG_CONFIG_HOME` inherited through `sudo` may point deployment at root's
    config directory rather than the invoking user's (scenario 15).
-8. `IGNORE_DIRS` matching depends on exact `find` output paths; trailing slashes,
+7. `IGNORE_DIRS` matching depends on exact `find` output paths; trailing slashes,
    relative entries, and symlinks break pruning (scenario 54).
-9. Invalid `DAYS_DUE` falls back to a hardcoded `6` rather than the configured
+8. Invalid `DAYS_DUE` falls back to a hardcoded `6` rather than the configured
    default (scenario 34).
-10. An empty `SERVER_USER` disables remote checks but is undocumented
-    (scenario 39).
-11. The Timeshift age warning hardcodes "30 days" instead of using
+9. An empty `SERVER_USER` disables remote checks but is undocumented
+   (scenario 39).
+10. The Timeshift age warning hardcodes "30 days" instead of using
     `MAX_SNAPSHOT_AGE_DAYS` (scenario 64).
-12. Real backups need `pv`, which README does not list under Requirements; shim
+11. Real backups need `pv`, which README does not list under Requirements; shim
     it or confirm it is installed (scenario 23).
-13. The `ARCHIVE_HEADER` value is interpolated into a regex unescaped during
+12. The `ARCHIVE_HEADER` value is interpolated into a regex unescaped during
     backup-freshness matching; a header containing regex metacharacters may
     match unintended files.
-14. Hard to test without heavier seams: the infinite
+13. Hard to test without heavier seams: the infinite
     `--wait-for-notification-daemon` loop, real SSH/`SSH_TIMEOUT` semantics, and
     desktop notification delivery. Assert shim logs/stderr instead.
 
 ## 6. Not in scope
 
-Do not introduce a test framework or add a test directory to the repo. The
-project deliberately keeps a small, script-only codebase; these scenarios are
-manual checks to be run from a disposable copy under `/tmp/opencode/`, with the
-repo itself left untouched.
+Do not add a test framework; the repository keeps its dependency-free Bash
+harness in `tests/`. Scenarios not yet automated are manual checks to be run
+from a disposable copy under `/tmp/opencode/`, with the repo itself left
+untouched.

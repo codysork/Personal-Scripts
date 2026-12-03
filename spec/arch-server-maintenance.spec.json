@@ -20,7 +20,7 @@
     {
       "id": "arch-server-maintenance",
       "path": "remote/arch-server-maintenance.sh",
-      "purpose": "Runs on a server and produces a read-only Arch Linux maintenance report, then clears that server's pending maintenance marker. Settings come from USER_SCRIPTS_CONFIG, the installed config, or the repository's remote/config template; arguments are ignored. install.sh deploys this script, remote/git-checker.sh, and remote/config to each host in REMOTE_SERVERS; no local orchestrator is involved.",
+      "purpose": "Runs on a server and produces a read-only Arch Linux maintenance report, then clears that server's pending maintenance marker and refreshes its last-reminder timestamp. Settings come from USER_SCRIPTS_CONFIG, the installed config, or the repository's remote/config template; arguments are ignored. install.sh deploys this script, remote/git-checker.sh, and remote/config to each host in REMOTE_SERVERS; no local orchestrator is involved.",
       "invocation": "./arch-server-maintenance.sh (arguments are ignored)",
       "arguments": [],
       "environment": [

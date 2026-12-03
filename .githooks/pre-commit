@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# @description Runs the repository test suite before each commit so a failing
+#              test blocks the commit. Enable it once per clone with:
+#              git config core.hooksPath .githooks
+# AI-generated code (unreviewed by a human)
+set -euo pipefail
+
+bash tests/run.sh
