@@ -2,7 +2,7 @@
 # @file arch-server-maintenance.sh
 # @author Cody Sork <codysork@gmail.com>
 # @created 2026-10-30
-# @modified 2026-11-25
+# @modified 2026-12-02
 # @description Produces a read-only Arch Linux maintenance report on a server,
 #              using settings from the installed remote config or repository
 #              template instead of hardcoded values.
@@ -30,23 +30,23 @@ set -uo pipefail
 #------------------------------------------------------------------------------
 
 # @description Loads server settings from USER_SCRIPTS_CONFIG, the installed
-#   config, or the repository's remote/config template, in that order. An
+#   config, or the config file next to this script, in that order. An
 #   explicitly requested unreadable config is an error; missing files fall
 #   through to the next location.
 # @return 0; exits 1 when an explicitly requested config cannot be read.
 # AI-generated code (unreviewed by a human)
 load_remote_config() {
     local config_dir="${XDG_CONFIG_HOME:-$HOME/.config}/user-scripts"
-    local repo_dir candidate
+    local script_dir candidate
     local path="${USER_SCRIPTS_CONFIG:-}"
 
-    repo_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+    script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 
     if [[ -z "$path" ]]; then
         for candidate in \
             "$config_dir/config" \
             "$config_dir/config.conf" \
-            "$repo_dir/remote/config"; do
+            "$script_dir/config"; do
             if [[ -r "$candidate" ]]; then
                 path=$candidate
                 break
@@ -765,12 +765,19 @@ else
 fi
 
 #------------------------------------------------------------------------------
-# 22. Disable Maintenance Reminder
+# 22. Complete Maintenance Reminder
 #------------------------------------------------------------------------------
 
 PENDING="$STATE_DIR/pending"
+LAST_REMINDER="$STATE_DIR/last-reminder"
 
-rm -f "$PENDING"
+if mkdir -p "$STATE_DIR"; then
+    rm -f "$PENDING"
+    date +%s > "$LAST_REMINDER" ||
+        warning "Could not record maintenance completion time."
+else
+    warning "Could not update maintenance-reminder state."
+fi
 
 #------------------------------------------------------------------------------
 # Summary
