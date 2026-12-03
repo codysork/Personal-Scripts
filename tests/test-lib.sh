@@ -186,9 +186,21 @@ REMOTE_STATE_DIR=".local/state/arch-maintenance"
 EOF
 }
 
+# @description Replaces ssh with a shim that reports the given remote
+#   last-reminder timestamp for every call, so remote checks run offline.
+# @param $1 Unix timestamp the remote target should report.
+# @return 0.
+# AI-generated code (unreviewed by a human)
+allow_remote_timestamp() {
+    local timestamp=$1
+    write_shim ssh <<EOF
+#!/bin/sh
+printf '%s\n' "$timestamp"
+EOF
+}
+
 # @description Replaces the pgrep stub with one that succeeds, simulating a
 #   running notification daemon for tests that pass --notify-send.
-# @return 0.
 allow_notification_daemon() {
     write_shim pgrep <<'EOF'
 #!/bin/sh
@@ -199,7 +211,6 @@ EOF
 # @description Installs an id stub that reports a chosen UID, letting tests
 #   exercise root-only guards without actually changing users.
 # @param $1 UID value the stub should print.
-# @return 0.
 set_id_shim() {
     local uid=$1
     write_shim id <<EOF
@@ -210,8 +221,6 @@ EOF
 
 # @description Replaces ssh and scp with logging shims that succeed, including
 #   a plausible mktemp response, so remote deployment stays entirely offline.
-# @return 0.
-# AI-generated code (unreviewed by a human)
 allow_remote_install() {
     write_shim ssh <<EOF
 #!/bin/sh

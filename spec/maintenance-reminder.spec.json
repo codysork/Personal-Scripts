@@ -145,6 +145,15 @@
         "-c"
       ],
       "expected_exit": 2
+    },
+    {
+      "id": "maintenance-reminder-test-suite",
+      "command": [
+        "bash",
+        "tests/run.sh",
+        "test_reminder.sh"
+      ],
+      "expected_exit": 0
     }
   ]
 }

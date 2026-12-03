@@ -126,3 +126,113 @@ test_reminder_missing_server_user_warns() {
     assert_contains "$(stderr_text)" \
         "SERVER_USER is not set; skipping remote maintenance."
 }
+
+# @description Verifies that an unreachable remote host is reported as skipped
+#   instead of failing the reminder.
+# @return Status of the final assertion: 0 on pass, 1 on failure.
+# AI-generated code (unreviewed by a human)
+test_reminder_remote_unavailable_warns() {
+    write_reminder_config "$SCRATCH/reminder.cfg"
+    SERVER=example.test \
+        run_local_script maintenance-reminder.sh -c "$SCRATCH/reminder.cfg"
+    assert_contains "$(stderr_text)" \
+        "Server unavailable. Skipping remote maintenance check."
+}
+
+# @description Verifies that an unreachable remote host produces the unknown
+#   notification rather than a due or healthy result.
+# @return Status of the final assertion: 0 on pass, 1 on failure.
+# AI-generated code (unreviewed by a human)
+test_reminder_remote_unavailable_notifies_unknown() {
+    write_reminder_config "$SCRATCH/reminder.cfg"
+    SERVER=example.test \
+        run_local_script maintenance-reminder.sh -c "$SCRATCH/reminder.cfg"
+    assert_contains "$(stderr_text)" "Remote Maintenance: Unknown"
+}
+
+# @description Verifies that an unreadable local record is reported instead of
+#   being treated as missing or due.
+# @return Status of the final assertion: 0 on pass, 1 on failure.
+# AI-generated code (unreviewed by a human)
+test_reminder_unreadable_record_warns() {
+    write_reminder_config "$SCRATCH/reminder.cfg"
+    # Non-empty but unreadable, so the read failure path is exercised.
+    printf '0\n' > "$SCRATCH/state/last-reminder"
+    chmod 000 "$SCRATCH/state/last-reminder"
+    run_local_script maintenance-reminder.sh -c "$SCRATCH/reminder.cfg"
+    assert_contains "$(stderr_text)" \
+        "Could not read local maintenance timestamp."
+}
+
+# @description Verifies that an unreadable local record produces the unknown
+#   notification.
+# @return Status of the final assertion: 0 on pass, 1 on failure.
+# AI-generated code (unreviewed by a human)
+test_reminder_unreadable_record_notifies_unknown() {
+    write_reminder_config "$SCRATCH/reminder.cfg"
+    # Non-empty but unreadable, so the read failure path is exercised.
+    printf '0\n' > "$SCRATCH/state/last-reminder"
+    chmod 000 "$SCRATCH/state/last-reminder"
+    run_local_script maintenance-reminder.sh -c "$SCRATCH/reminder.cfg"
+    assert_contains "$(stderr_text)" "Local Maintenance: Unknown"
+}
+
+# @description Verifies that both targets being due still yields the local due
+#   notification.
+# @return Status of the final assertion: 0 on pass, 1 on failure.
+# AI-generated code (unreviewed by a human)
+test_reminder_local_due_with_remote_due() {
+    local now
+    write_reminder_config "$SCRATCH/reminder.cfg"
+    now=$(date +%s)
+    printf '%s\n' "$(( now - 6 * 86400 ))" > "$SCRATCH/state/last-reminder"
+    allow_remote_timestamp "$(( now - 6 * 86400 ))"
+    SERVER=example.test \
+        run_local_script maintenance-reminder.sh -c "$SCRATCH/reminder.cfg"
+    assert_contains "$(stderr_text)" "Local Maintenance Due"
+}
+
+# @description Verifies that both targets being due yields the remote due
+#   notification.
+# @return Status of the final assertion: 0 on pass, 1 on failure.
+# AI-generated code (unreviewed by a human)
+test_reminder_remote_due_with_local_due() {
+    local now
+    write_reminder_config "$SCRATCH/reminder.cfg"
+    now=$(date +%s)
+    printf '%s\n' "$(( now - 6 * 86400 ))" > "$SCRATCH/state/last-reminder"
+    allow_remote_timestamp "$(( now - 6 * 86400 ))"
+    SERVER=example.test \
+        run_local_script maintenance-reminder.sh -c "$SCRATCH/reminder.cfg"
+    assert_contains "$(stderr_text)" "Remote Maintenance Due"
+}
+
+# @description Verifies that both targets being current still yields the local
+#   healthy notification.
+# @return Status of the final assertion: 0 on pass, 1 on failure.
+# AI-generated code (unreviewed by a human)
+test_reminder_local_not_due_with_remote_not_due() {
+    local now
+    write_reminder_config "$SCRATCH/reminder.cfg"
+    now=$(date +%s)
+    printf '%s\n' "$now" > "$SCRATCH/state/last-reminder"
+    allow_remote_timestamp "$now"
+    SERVER=example.test \
+        run_local_script maintenance-reminder.sh -c "$SCRATCH/reminder.cfg"
+    assert_contains "$(stderr_text)" "Local Maintenance: Good to Go!"
+}
+
+# @description Verifies that both targets being current still yields the remote
+#   healthy notification.
+# @return Status of the final assertion: 0 on pass, 1 on failure.
+# AI-generated code (unreviewed by a human)
+test_reminder_remote_not_due_with_local_not_due() {
+    local now
+    write_reminder_config "$SCRATCH/reminder.cfg"
+    now=$(date +%s)
+    printf '%s\n' "$now" > "$SCRATCH/state/last-reminder"
+    allow_remote_timestamp "$now"
+    SERVER=example.test \
+        run_local_script maintenance-reminder.sh -c "$SCRATCH/reminder.cfg"
+    assert_contains "$(stderr_text)" "Remote Maintenance: Good to Go!"
+}
