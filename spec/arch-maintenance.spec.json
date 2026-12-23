@@ -19,9 +19,9 @@
   "scripts": [
     {
       "id": "arch-maintenance",
-      "path": "local/arch-maintenance.sh",
+      "path": "all/arch-maintenance.sh",
       "purpose": "Produces a read-only Arch Linux maintenance report covering updates, caches, services, timers, journals, filesystems, backups, Timeshift snapshots, and Git status, then resets the local maintenance reminder state. It never installs, upgrades, removes, or cleans anything.",
-      "invocation": "./local/arch-maintenance.sh [-c|--config-file FILE] [-h|--help]",
+      "invocation": "./all/arch-maintenance.sh [-c|--config-file FILE] [-h|--help]",
       "arguments": [
         {
           "name": "-h|--help",
@@ -150,7 +150,7 @@
       "id": "arch-maintenance-help",
       "command": [
         "bash",
-        "local/arch-maintenance.sh",
+        "all/arch-maintenance.sh",
         "--help"
       ],
       "expected_exit": 0
@@ -159,7 +159,7 @@
       "id": "arch-maintenance-missing-config-value",
       "command": [
         "bash",
-        "local/arch-maintenance.sh",
+        "all/arch-maintenance.sh",
         "-c"
       ],
       "expected_exit": 2

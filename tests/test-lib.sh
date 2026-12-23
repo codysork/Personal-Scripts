@@ -301,15 +301,15 @@ exec /bin/rm "\${args[@]}"
 EOF
 }
 
-# @description Runs a script from local/ using the sandboxed runner.
-# @param $1 Basename of the script inside local/.
+# @description Runs a script from all/ using the sandboxed runner.
+# @param $1 Basename of the script inside all/.
 # @param $@ Remaining arguments passed to the script.
 # @return The script's exit status.
 # AI-generated code (unreviewed by a human)
-run_local_script() {
+run_suite_script() {
     local name=$1
     shift
-    run_script "local/$name" "$@"
+    run_script "all/$name" "$@"
 }
 
 # @description Writes a scratch config that lists the given remote hosts.
@@ -353,15 +353,18 @@ exec /usr/bin/install "\${args[@]}"
 EOF
 }
 
-# @description Copies the scripts and local/config into a throwaway repo under
-#   the scratch tree and adds a Style/dummy.css sentinel. Install and uninstall
-#   tests run against this copy so the real checkout is never modified.
+# @description Copies the suite scripts and both config templates into a
+#   throwaway repo under the scratch tree and adds a Style/dummy.css sentinel.
+#   Install and uninstall tests run against this copy so the real checkout is
+#   never modified.
 # @param $1 Destination directory for the copy.
 # @return 0.
+# AI-generated code (unreviewed by a human)
 make_repo_copy() {
     local target=$1
-    mkdir -p "$target/Style" "$target/local" "$target/remote"
+    mkdir -p "$target/Style" "$target/all" "$target/local" "$target/remote"
     cp "$REPO_ROOT"/*.sh "$target/"
+    cp -R "$REPO_ROOT/all/." "$target/all/"
     cp -R "$REPO_ROOT/local/." "$target/local/"
     cp -R "$REPO_ROOT/remote/." "$target/remote/"
     printf 'sentinel\n' > "$target/Style/dummy.css"

@@ -17,7 +17,6 @@
 > `def`/`class` and the documentation marker above its docstring when both are
 > generated.
 
-<!-- AI-generated documentation (not reviewed by a human) -->
 > ## 🚨 REQUIRED — SPECS ARE THE CONTRACT
 >
 > Before writing or changing any script behavior, read the matching spec in

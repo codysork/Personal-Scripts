@@ -2,7 +2,7 @@
 # @file uninstall.sh
 # @author Cody Sork <codysork@gmail.com>
 # @created 2026-10-20
-# @modified 2026-11-25
+# @modified 2026-12-11
 # @description Removes locally installed scripts by name. Unlike the old
 #              directory walk, this never deletes files from the repository.
 
@@ -65,14 +65,14 @@ uninstall_one() {
     echo "Uninstalled $name"
 }
 
-# @description Removes every script from local/ that was installed on this
+# @description Removes every script from all/ that was installed on this
 #   machine. The config and the repository files are left untouched.
 # @return 0 when all removals succeed; 1 if any rm command fails.
 # AI-generated code (unreviewed by a human)
 uninstall_local_scripts() {
     local file name status=0
 
-    for file in "$scriptdir"/local/*.sh; do
+    for file in "$scriptdir"/all/*.sh; do
         [ -f "$file" ] || continue
         name=$(basename "$file")
         uninstall_one "$name" || status=1

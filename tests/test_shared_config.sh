@@ -1,42 +1,44 @@
 #!/usr/bin/env bash
-# @description Tests that the remote/ scripts source server config instead of
-#              relying on the values that used to be hardcoded in each script.
+# @description Tests that the all/ scripts load the shared config and that the
+#              remote config template is usable as an explicit config.
+# AI-generated documentation (not reviewed by a human)
 
-# @description Verifies that a direct run falls back to remote/config and uses
-#   its archive header and backup directory.
+# @description Verifies that the remote config template can be selected
+#   explicitly and supplies the archive header and backup directory.
 # @return Status of the final assertion: 0 on pass, 1 on failure.
 # AI-generated code (unreviewed by a human)
-test_remote_config_repo_template_is_loaded() {
+test_shared_config_remote_template_is_loadable() {
     local repo="$SCRATCH/repo-copy"
     local dir
     make_repo_copy "$repo"
     for dir in .config .local/share Hosting Scripts; do
         mkdir -p "$SCRATCH/home/$dir"
     done
-    run_script_in "$repo" "$repo/remote/server-backup.sh" --dry-run
+    run_script_in "$repo" "$repo/all/backup.sh" --dry-run \
+        -c "$repo/remote/config"
     assert_contains "$(stdout_text)" \
         "Backup would be created: $SCRATCH/home/Sync/Nextcloud/Backup/Remote/sorkhackmac12-remote-backup-"
 }
 
 # @description Verifies that USER_SCRIPTS_CONFIG overrides the repository
-#   template for a remote script.
+#   template for a suite script.
 # @return Status of the final assertion: 0 on pass, 1 on failure.
 # AI-generated code (unreviewed by a human)
-test_remote_config_explicit_file_overrides_template() {
+test_shared_config_explicit_file_overrides_template() {
     local repo="$SCRATCH/repo-copy"
     make_repo_copy "$repo"
     write_config "$SCRATCH/cfg" cfghdr
     USER_SCRIPTS_CONFIG="$SCRATCH/cfg" \
-        run_script_in "$repo" "$repo/remote/server-backup.sh" --dry-run
+        run_script_in "$repo" "$repo/all/backup.sh" --dry-run
     assert_contains "$(stdout_text)" \
         "Backup would be created: $SCRATCH/out/cfghdr-"
 }
 
 # @description Verifies that the installed config is preferred over the
-#   repository template on a deployed host.
+#   repository template.
 # @return Status of the final assertion: 0 on pass, 1 on failure.
 # AI-generated code (unreviewed by a human)
-test_remote_config_installed_beats_template() {
+test_shared_config_installed_beats_template() {
     local repo="$SCRATCH/repo-copy"
     local dir
     make_repo_copy "$repo"
@@ -45,52 +47,52 @@ test_remote_config_installed_beats_template() {
     for dir in .config .local/share Hosting Scripts; do
         mkdir -p "$SCRATCH/home/$dir"
     done
-    run_script_in "$repo" "$repo/remote/server-backup.sh" --dry-run
+    run_script_in "$repo" "$repo/all/backup.sh" --dry-run
     assert_contains "$(stdout_text)" \
         "Backup would be created: $SCRATCH/out/installedhdr-"
 }
 
 # @description Verifies that an explicitly requested unreadable config makes
-#   server-backup.sh fail instead of silently using hardcoded values.
+#   backup.sh fail instead of silently using defaults.
 # @return Status of the final assertion: 0 on pass, 1 on failure.
 # AI-generated code (unreviewed by a human)
-test_remote_config_server_backup_unreadable() {
+test_shared_config_backup_unreadable() {
     local repo="$SCRATCH/repo-copy"
     make_repo_copy "$repo"
     USER_SCRIPTS_CONFIG="$SCRATCH/missing" \
-        run_script_in "$repo" "$repo/remote/server-backup.sh" --dry-run
-    assert_eq 1 "$SCRIPT_STATUS" "server-backup config error exit status"
+        run_script_in "$repo" "$repo/all/backup.sh" --dry-run
+    assert_eq 1 "$SCRIPT_STATUS" "backup config error exit status"
 }
 
 # @description Verifies that the config error names the unreadable file.
 # @return Status of the final assertion: 0 on pass, 1 on failure.
 # AI-generated code (unreviewed by a human)
-test_remote_config_arch_maintenance_reports_error() {
+test_shared_config_arch_maintenance_reports_error() {
     local repo="$SCRATCH/repo-copy"
     make_repo_copy "$repo"
     USER_SCRIPTS_CONFIG="$SCRATCH/missing" \
-        run_script_in "$repo" "$repo/remote/arch-server-maintenance.sh"
+        run_script_in "$repo" "$repo/all/arch-maintenance.sh"
     assert_contains "$(stderr_text)" \
         "Error: Config file is not readable: $SCRATCH/missing"
 }
 
-# @description Verifies that the server maintenance script also stops on an
+# @description Verifies that the maintenance script also stops on an
 #   unreadable explicitly requested config.
 # @return Status of the final assertion: 0 on pass, 1 on failure.
 # AI-generated code (unreviewed by a human)
-test_remote_config_arch_maintenance_unreadable() {
+test_shared_config_arch_maintenance_unreadable() {
     local repo="$SCRATCH/repo-copy"
     make_repo_copy "$repo"
     USER_SCRIPTS_CONFIG="$SCRATCH/missing" \
-        run_script_in "$repo" "$repo/remote/arch-server-maintenance.sh"
-    assert_eq 1 "$SCRIPT_STATUS" "server maintenance config error exit status"
+        run_script_in "$repo" "$repo/all/arch-maintenance.sh"
+    assert_eq 1 "$SCRIPT_STATUS" "maintenance config error exit status"
 }
 
-# @description Verifies that the remote Git checker loads its config before
-#   scanning, rather than using a hardcoded search directory.
+# @description Verifies that the Git checker loads its config before scanning
+#   rather than using a hardcoded search directory.
 # @return Status of the final assertion: 0 on pass, 1 on failure.
 # AI-generated code (unreviewed by a human)
-test_remote_config_git_checker_uses_config() {
+test_shared_config_git_checker_uses_config() {
     local repo="$SCRATCH/repo-copy"
     make_repo_copy "$repo"
     cat > "$SCRATCH/gcfg" <<EOF
@@ -98,18 +100,18 @@ SEARCH_DIR="$SCRATCH/src"
 IGNORE_DIRS=()
 EOF
     USER_SCRIPTS_CONFIG="$SCRATCH/gcfg" \
-        run_script_in "$repo" "$repo/remote/git-checker.sh"
+        run_script_in "$repo" "$repo/all/git-checker.sh"
     assert_contains "$(stdout_text)" "Repositories found: 0"
 }
 
-# @description Verifies that the remote Git checker rejects an unreadable
-#   explicitly requested config.
+# @description Verifies that the Git checker rejects an unreadable explicitly
+#   requested config.
 # @return Status of the final assertion: 0 on pass, 1 on failure.
 # AI-generated code (unreviewed by a human)
-test_remote_config_git_checker_unreadable() {
+test_shared_config_git_checker_unreadable() {
     local repo="$SCRATCH/repo-copy"
     make_repo_copy "$repo"
     USER_SCRIPTS_CONFIG="$SCRATCH/missing" \
-        run_script_in "$repo" "$repo/remote/git-checker.sh"
-    assert_eq 1 "$SCRIPT_STATUS" "remote git-checker config error exit status"
+        run_script_in "$repo" "$repo/all/git-checker.sh"
+    assert_eq 1 "$SCRIPT_STATUS" "git-checker config error exit status"
 }

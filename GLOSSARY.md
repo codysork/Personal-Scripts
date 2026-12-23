@@ -10,42 +10,38 @@ A personal collection of Bash scripts for Arch Linux. The **Suite** reports main
 ### Suite and machines
 
 **Suite**:
-The collection of **Local scripts**, **Remote scripts**, **Config templates**, **Installer**, and **Uninstaller** in this repository.
+The collection of **Suite scripts**, **Config templates**, **Installer**, and **Uninstaller** in this repository.
 _Avoid_: project, toolkit, toolset
 
 **Local machine**:
-The computer where the **Local scripts**, **Installer**, and **Uninstaller** run.
+The computer where the **Suite scripts**, **Installer**, and **Uninstaller** run.
 _Avoid_: local host, workstation, client
 
 **Remote host**:
-A machine that runs **Remote scripts**, including each machine in the **Remote server list**. The **Remote script** names use "server" for this role.
-_Avoid_: target, node, machine, server (except in the remote server list and script names)
+A machine that receives the **Suite scripts** and **Remote host config**, including each machine in the **Remote server list**.
+_Avoid_: target, node, machine, server (except in the remote server list)
 
-**Local script**:
-A script in `local/` that runs on the **Local machine**.
-_Avoid_: local tool, client script
-
-**Remote script**:
-A script in `remote/` that runs on a **Remote host**.
-_Avoid_: remote tool, server-side script
+**Suite script**:
+A script in `all/` that runs on the **Local machine** and each **Remote host**.
+_Avoid_: local script, remote script, local tool, server-side script
 
 <!-- AI-generated documentation (not reviewed by a human) -->
 ### Installation and deployment
 
 **Installer**:
-The root script that installs the **Local scripts**, deploys the **Remote scripts**, and writes the **Installed config**.
+The root script that installs the **Suite scripts** on the **Local machine**, deploys them to each **Remote host**, and writes the **Installed config**.
 _Avoid_: setup script, deploy script
 
 **Uninstaller**:
-The root script that removes the **Local scripts** from the **Local install directory** and leaves the **Installed config** in place.
+The root script that removes the **Suite scripts** from the **Local install directory** and leaves the **Installed config** in place.
 _Avoid_: remover, cleanup script
 
 **Local install directory**:
-The fixed directory `/usr/local/bin` where the **Installer** places the **Local scripts**.
+The fixed directory `/usr/local/bin` where the **Installer** places the **Suite scripts**.
 _Avoid_: bin directory, install path
 
 **Remote install directory**:
-The directory where the **Installer** places the **Remote scripts** on each **Remote host**.
+The directory where the **Installer** places the **Suite scripts** on each **Remote host**.
 _Avoid_: target directory, remote bin
 
 **Remote server list**:
@@ -53,7 +49,7 @@ The set of **Remote hosts** that receive **Remote deployment**. An empty list di
 _Avoid_: host list, targets
 
 **Remote deployment**:
-The **Installer** phase that places the **Remote scripts** and **Remote host config** on each **Remote host**.
+The **Installer** phase that places the **Suite scripts** and **Remote host config** on each **Remote host**.
 _Avoid_: push, sync, remote install
 
 <!-- AI-generated documentation (not reviewed by a human) -->

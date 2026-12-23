@@ -17,9 +17,9 @@
   "scripts": [
     {
       "id": "backup",
-      "path": "local/backup.sh",
+      "path": "all/backup.sh",
       "purpose": "Creates a gzip-compressed tar archive of BACKUP_SOURCES with EXCLUDES and verifies it, optionally sending a desktop notification. --dry-run validates the setup without creating an archive.",
-      "invocation": "./local/backup.sh [-h|--help] [-c|--config-file FILE] [-v|--verbose] [--dry-run] [--wait-for-notification-daemon] [--notify-send]",
+      "invocation": "./all/backup.sh [-h|--help] [-c|--config-file FILE] [-v|--verbose] [--dry-run] [--wait-for-notification-daemon] [--notify-send]",
       "arguments": [
         {
           "name": "-h|--help",
@@ -136,7 +136,7 @@
       "id": "backup-help",
       "command": [
         "bash",
-        "local/backup.sh",
+        "all/backup.sh",
         "--help"
       ],
       "expected_exit": 0
@@ -145,7 +145,7 @@
       "id": "backup-missing-config-value",
       "command": [
         "bash",
-        "local/backup.sh",
+        "all/backup.sh",
         "-c"
       ],
       "expected_exit": 2

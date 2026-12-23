@@ -20,9 +20,9 @@
   "scripts": [
     {
       "id": "maintenance-reminder",
-      "path": "local/maintenance-reminder.sh",
+      "path": "all/maintenance-reminder.sh",
       "purpose": "Notifies when local maintenance is due based on DAYS_DUE and the last-reminder timestamp, repeating while a pending marker exists. Remote checks run only when SERVER is non-empty and SERVER_USER is set.",
-      "invocation": "./local/maintenance-reminder.sh [-c|--config-file FILE] [-h|--help]",
+      "invocation": "./all/maintenance-reminder.sh [-c|--config-file FILE] [-h|--help]",
       "arguments": [
         {
           "name": "-h|--help",
@@ -132,7 +132,7 @@
       "id": "maintenance-reminder-help",
       "command": [
         "bash",
-        "local/maintenance-reminder.sh",
+        "all/maintenance-reminder.sh",
         "--help"
       ],
       "expected_exit": 0
@@ -141,7 +141,7 @@
       "id": "maintenance-reminder-missing-config-value",
       "command": [
         "bash",
-        "local/maintenance-reminder.sh",
+        "all/maintenance-reminder.sh",
         "-c"
       ],
       "expected_exit": 2

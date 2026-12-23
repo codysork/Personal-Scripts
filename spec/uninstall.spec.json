@@ -16,7 +16,7 @@
     {
       "id": "uninstall",
       "path": "uninstall.sh",
-      "purpose": "Removes the scripts listed in local/ from /usr/local/bin by name, leaving the config and repository files untouched. --dry-run reports intended removals without deleting anything.",
+      "purpose": "Removes the scripts listed in all/ from /usr/local/bin by name, leaving the config and repository files untouched. --dry-run reports intended removals without deleting anything.",
       "invocation": "sudo ./uninstall.sh [--dry-run] [-h|--help]",
       "arguments": [
         {
@@ -35,7 +35,7 @@
       "environment": [],
       "effects": {
         "read_paths": [
-          "local/*.sh"
+          "all/*.sh"
         ],
         "write_paths": [
           "/usr/local/bin/<script> (removed with rm -f)"

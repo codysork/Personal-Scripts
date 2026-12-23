@@ -2,9 +2,9 @@
 # @file install.sh
 # @author Cody Sork <codysork@gmail.com>
 # @created 2026-10-20
-# @modified 2026-11-25
-# @description Installs local/ scripts on this machine and remote/ scripts on
-#              every host listed in the shared config.
+# @modified 2026-12-11
+# @description Installs all/ scripts on this machine and on every host listed
+#              in the shared config.
 
 # Configuration defaults are set before the template is sourced so a config
 # that omits the deployment keys still leaves remote installation disabled.
@@ -277,7 +277,7 @@ install_remote_config_on_host() {
     remote_scp "$config_source" "$host" "$destination"
 }
 
-# @description Deploys every remote/ script and remote/config to each configured
+# @description Deploys every all/ script and remote/config to each configured
 #   host, reporting each failure and continuing so one bad host cannot hide the
 #   others.
 # @return 0 when all deployments succeed; increments REMOTE_FAILURE_COUNT
@@ -288,7 +288,7 @@ install_remote_scripts() {
 
     REMOTE_FAILURE_COUNT=0
     for host in "${REMOTE_SERVERS[@]}"; do
-        for script in "$scriptdir"/remote/*.sh; do
+        for script in "$scriptdir"/all/*.sh; do
             [ -f "$script" ] || continue
             if install_one_remote_script "$host" "$script"; then
                 success "Installed $(basename "$script") on $host"
@@ -307,13 +307,13 @@ install_remote_scripts() {
     done
 }
 
-# @description Installs every script from local/ into /usr/local/bin, skipping
+# @description Installs every script from all/ into /usr/local/bin, skipping
 #   installers that may be placed there by mistake.
 # @return 0; individual failures are reported but do not propagate.
 install_local_scripts() {
     local file name
 
-    for file in "$scriptdir"/local/*.sh; do
+    for file in "$scriptdir"/all/*.sh; do
         [ -f "$file" ] || continue
         name=$(basename "$file")
         if is_installer_script "$name"; then

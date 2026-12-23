@@ -2,6 +2,14 @@
 
 All notable changes to this project are recorded here.
 
+## [Unreleased]
+
+### Changed
+
+- Consolidated the runnable scripts into `all/`; the installer, uninstaller, and
+  remote deployment now use that directory, and the remote-only scripts were
+  retired.
+
 ## [1.0.0-pre-alpha] - 2026-11-25
 
 First documented pre-alpha version of the personal-scripts suite. The full

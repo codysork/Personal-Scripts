@@ -105,9 +105,9 @@ test_uninstall_preserves_unrelated_file() {
 test_uninstall_preserves_repository_files() {
     local repo="$SCRATCH/repo-copy"
     make_repo_copy "$repo"
-    printf '#!/bin/sh\n' > "$repo/local/dummy.sh"
+    printf '#!/bin/sh\n' > "$repo/all/dummy.sh"
     set_id_shim 0
     allow_uninstall_into_scratch
     run_script_in "$repo" "$repo/uninstall.sh"
-    assert_file_present "$repo/local/dummy.sh"
+    assert_file_present "$repo/all/dummy.sh"
 }

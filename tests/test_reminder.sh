@@ -10,7 +10,7 @@
 # AI-generated code (unreviewed by a human)
 test_reminder_first_run_reports_due() {
     write_reminder_config "$SCRATCH/reminder.cfg"
-    run_local_script maintenance-reminder.sh -c "$SCRATCH/reminder.cfg"
+    run_suite_script maintenance-reminder.sh -c "$SCRATCH/reminder.cfg"
     assert_contains "$(stderr_text)" "Local Maintenance Due"
 }
 
@@ -19,7 +19,7 @@ test_reminder_first_run_reports_due() {
 # @return Status of the final assertion: 0 on pass, 1 on failure.
 test_reminder_first_run_writes_timestamp() {
     write_reminder_config "$SCRATCH/reminder.cfg"
-    run_local_script maintenance-reminder.sh -c "$SCRATCH/reminder.cfg"
+    run_suite_script maintenance-reminder.sh -c "$SCRATCH/reminder.cfg"
     assert_file_present "$SCRATCH/state/last-reminder"
 }
 
@@ -31,7 +31,7 @@ test_reminder_due_after_interval() {
     # Backdate the timestamp past the six-day interval so maintenance is due.
     printf '%s\n' "$(( $(date +%s) - 6 * 86400 ))" \
         > "$SCRATCH/state/last-reminder"
-    run_local_script maintenance-reminder.sh -c "$SCRATCH/reminder.cfg"
+    run_suite_script maintenance-reminder.sh -c "$SCRATCH/reminder.cfg"
     assert_contains "$(stderr_text)" "Local Maintenance Due"
 }
 
@@ -44,7 +44,7 @@ test_reminder_pending_repeats() {
         > "$SCRATCH/state/last-reminder"
     # The pending flag takes priority over the timestamp calculation.
     touch "$SCRATCH/state/pending"
-    run_local_script maintenance-reminder.sh -c "$SCRATCH/reminder.cfg"
+    run_suite_script maintenance-reminder.sh -c "$SCRATCH/reminder.cfg"
     assert_contains "$(stderr_text)" "Local maintenance is already pending."
 }
 
@@ -55,7 +55,7 @@ test_reminder_not_due_after_reset() {
     write_reminder_config "$SCRATCH/reminder.cfg"
     # A current timestamp means the interval has not elapsed.
     printf '%s\n' "$(date +%s)" > "$SCRATCH/state/last-reminder"
-    run_local_script maintenance-reminder.sh -c "$SCRATCH/reminder.cfg"
+    run_suite_script maintenance-reminder.sh -c "$SCRATCH/reminder.cfg"
     assert_contains "$(stderr_text)" "Local maintenance is not due yet."
 }
 
@@ -65,7 +65,7 @@ test_reminder_not_due_after_reset() {
 test_reminder_invalid_days_due_falls_back() {
     write_reminder_config "$SCRATCH/reminder.cfg"
     DAYS_DUE=abc \
-        run_local_script maintenance-reminder.sh -c "$SCRATCH/reminder.cfg"
+        run_suite_script maintenance-reminder.sh -c "$SCRATCH/reminder.cfg"
     assert_contains "$(stderr_text)" 'Invalid DAYS_DUE "abc"; using 6.'
 }
 
@@ -76,7 +76,7 @@ test_reminder_zero_day_is_due_immediately() {
     write_reminder_config "$SCRATCH/reminder.cfg"
     printf '%s\n' "$(date +%s)" > "$SCRATCH/state/last-reminder"
     DAYS_DUE=0 \
-        run_local_script maintenance-reminder.sh -c "$SCRATCH/reminder.cfg"
+        run_suite_script maintenance-reminder.sh -c "$SCRATCH/reminder.cfg"
     assert_contains "$(stderr_text)" "Local Maintenance Due"
 }
 
@@ -87,7 +87,7 @@ test_reminder_invalid_timestamp_is_unknown() {
     write_reminder_config "$SCRATCH/reminder.cfg"
     # Corrupt the state file; numeric comparisons would otherwise misread it.
     printf 'garbage\n' > "$SCRATCH/state/last-reminder"
-    run_local_script maintenance-reminder.sh -c "$SCRATCH/reminder.cfg"
+    run_suite_script maintenance-reminder.sh -c "$SCRATCH/reminder.cfg"
     assert_contains "$(stderr_text)" \
         "Local maintenance: invalid timestamp 'garbage'."
 }
@@ -100,7 +100,7 @@ test_reminder_future_timestamp_is_unknown() {
     # Simulate clock skew by placing the timestamp ahead of the current time.
     printf '%s\n' "$(( $(date +%s) + 99999 ))" \
         > "$SCRATCH/state/last-reminder"
-    run_local_script maintenance-reminder.sh -c "$SCRATCH/reminder.cfg"
+    run_suite_script maintenance-reminder.sh -c "$SCRATCH/reminder.cfg"
     assert_contains "$(stderr_text)" \
         "Local maintenance: timestamp is in the future."
 }
@@ -110,7 +110,7 @@ test_reminder_future_timestamp_is_unknown() {
 # @return Status of the final assertion: 0 on pass, 1 on failure.
 test_reminder_empty_server_skips_ssh() {
     write_reminder_config "$SCRATCH/reminder.cfg"
-    run_local_script maintenance-reminder.sh -c "$SCRATCH/reminder.cfg"
+    run_suite_script maintenance-reminder.sh -c "$SCRATCH/reminder.cfg"
     # No remote check means no ssh invocation to record in the stub log.
     assert_eq "" "$(cat "$SCRATCH/ssh.log" 2>/dev/null)" \
         "ssh log with SERVER empty"
@@ -122,7 +122,7 @@ test_reminder_empty_server_skips_ssh() {
 test_reminder_missing_server_user_warns() {
     write_reminder_config "$SCRATCH/reminder.cfg"
     SERVER=example.test SERVER_USER= \
-        run_local_script maintenance-reminder.sh -c "$SCRATCH/reminder.cfg"
+        run_suite_script maintenance-reminder.sh -c "$SCRATCH/reminder.cfg"
     assert_contains "$(stderr_text)" \
         "SERVER_USER is not set; skipping remote maintenance."
 }
@@ -134,7 +134,7 @@ test_reminder_missing_server_user_warns() {
 test_reminder_remote_unavailable_warns() {
     write_reminder_config "$SCRATCH/reminder.cfg"
     SERVER=example.test \
-        run_local_script maintenance-reminder.sh -c "$SCRATCH/reminder.cfg"
+        run_suite_script maintenance-reminder.sh -c "$SCRATCH/reminder.cfg"
     assert_contains "$(stderr_text)" \
         "Server unavailable. Skipping remote maintenance check."
 }
@@ -146,7 +146,7 @@ test_reminder_remote_unavailable_warns() {
 test_reminder_remote_unavailable_notifies_unknown() {
     write_reminder_config "$SCRATCH/reminder.cfg"
     SERVER=example.test \
-        run_local_script maintenance-reminder.sh -c "$SCRATCH/reminder.cfg"
+        run_suite_script maintenance-reminder.sh -c "$SCRATCH/reminder.cfg"
     assert_contains "$(stderr_text)" "Remote Maintenance: Unknown"
 }
 
@@ -159,7 +159,7 @@ test_reminder_unreadable_record_warns() {
     # Non-empty but unreadable, so the read failure path is exercised.
     printf '0\n' > "$SCRATCH/state/last-reminder"
     chmod 000 "$SCRATCH/state/last-reminder"
-    run_local_script maintenance-reminder.sh -c "$SCRATCH/reminder.cfg"
+    run_suite_script maintenance-reminder.sh -c "$SCRATCH/reminder.cfg"
     assert_contains "$(stderr_text)" \
         "Could not read local maintenance timestamp."
 }
@@ -173,7 +173,7 @@ test_reminder_unreadable_record_notifies_unknown() {
     # Non-empty but unreadable, so the read failure path is exercised.
     printf '0\n' > "$SCRATCH/state/last-reminder"
     chmod 000 "$SCRATCH/state/last-reminder"
-    run_local_script maintenance-reminder.sh -c "$SCRATCH/reminder.cfg"
+    run_suite_script maintenance-reminder.sh -c "$SCRATCH/reminder.cfg"
     assert_contains "$(stderr_text)" "Local Maintenance: Unknown"
 }
 
@@ -188,7 +188,7 @@ test_reminder_local_due_with_remote_due() {
     printf '%s\n' "$(( now - 6 * 86400 ))" > "$SCRATCH/state/last-reminder"
     allow_remote_timestamp "$(( now - 6 * 86400 ))"
     SERVER=example.test \
-        run_local_script maintenance-reminder.sh -c "$SCRATCH/reminder.cfg"
+        run_suite_script maintenance-reminder.sh -c "$SCRATCH/reminder.cfg"
     assert_contains "$(stderr_text)" "Local Maintenance Due"
 }
 
@@ -203,7 +203,7 @@ test_reminder_remote_due_with_local_due() {
     printf '%s\n' "$(( now - 6 * 86400 ))" > "$SCRATCH/state/last-reminder"
     allow_remote_timestamp "$(( now - 6 * 86400 ))"
     SERVER=example.test \
-        run_local_script maintenance-reminder.sh -c "$SCRATCH/reminder.cfg"
+        run_suite_script maintenance-reminder.sh -c "$SCRATCH/reminder.cfg"
     assert_contains "$(stderr_text)" "Remote Maintenance Due"
 }
 
@@ -218,7 +218,7 @@ test_reminder_local_not_due_with_remote_not_due() {
     printf '%s\n' "$now" > "$SCRATCH/state/last-reminder"
     allow_remote_timestamp "$now"
     SERVER=example.test \
-        run_local_script maintenance-reminder.sh -c "$SCRATCH/reminder.cfg"
+        run_suite_script maintenance-reminder.sh -c "$SCRATCH/reminder.cfg"
     assert_contains "$(stderr_text)" "Local Maintenance: Good to Go!"
 }
 
@@ -233,6 +233,6 @@ test_reminder_remote_not_due_with_local_not_due() {
     printf '%s\n' "$now" > "$SCRATCH/state/last-reminder"
     allow_remote_timestamp "$now"
     SERVER=example.test \
-        run_local_script maintenance-reminder.sh -c "$SCRATCH/reminder.cfg"
+        run_suite_script maintenance-reminder.sh -c "$SCRATCH/reminder.cfg"
     assert_contains "$(stderr_text)" "Remote Maintenance: Good to Go!"
 }

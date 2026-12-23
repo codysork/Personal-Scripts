@@ -1,15 +1,16 @@
 #!/usr/bin/env bash
-# @description Regression tests for the remote maintenance completion step:
-#              finishing a run must clear the pending marker and refresh the
+# @description Regression tests for the maintenance completion step: finishing
+#              a run must clear the pending marker and refresh the
 #              last-reminder timestamp.
+# AI-generated documentation (not reviewed by a human)
 
-# @description Prepares the scratch config and command shims the remote
-#   maintenance script needs to reach its completion step, then seeds a pending
-#   marker and an old last-reminder timestamp.
+# @description Prepares the scratch config and command shims the maintenance
+#   script needs to reach its completion step, then seeds a pending marker and
+#   an old last-reminder timestamp.
 # @return 0.
 # AI-generated code (unreviewed by a human)
-prepare_remote_maintenance_run() {
-    local config="$SCRATCH/remote-config"
+prepare_maintenance_completion_run() {
+    local config="$SCRATCH/maintenance-config"
     local shim
     for shim in pacman checkupdates paccache systemctl journalctl fwupdmgr \
         btrfs findmnt git-checker; do
@@ -36,9 +37,9 @@ EOF
 #   reminder does not keep reporting maintenance as pending.
 # @return Status of the final assertion: 0 on pass, 1 on failure.
 # AI-generated code (unreviewed by a human)
-test_remote_maintenance_clears_pending() {
-    prepare_remote_maintenance_run
-    run_script "remote/arch-server-maintenance.sh"
+test_maintenance_completion_clears_pending() {
+    prepare_maintenance_completion_run
+    run_script "all/arch-maintenance.sh"
     assert_file_absent "$SCRATCH/state/pending"
 }
 
@@ -46,10 +47,10 @@ test_remote_maintenance_clears_pending() {
 #   check measures the interval from the completion time.
 # @return Status of the final assertion: 0 on pass, 1 on failure.
 # AI-generated code (unreviewed by a human)
-test_remote_maintenance_refreshes_last_reminder() {
+test_maintenance_completion_refreshes_last_reminder() {
     local recorded outcome
-    prepare_remote_maintenance_run
-    run_script "remote/arch-server-maintenance.sh"
+    prepare_maintenance_completion_run
+    run_script "all/arch-maintenance.sh"
     recorded=$(<"$SCRATCH/state/last-reminder")
     if [[ ${recorded:-0} -gt 1 ]]; then
         outcome=refreshed

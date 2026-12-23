@@ -17,9 +17,9 @@
   "scripts": [
     {
       "id": "git-checker",
-      "path": "local/git-checker.sh",
+      "path": "all/git-checker.sh",
       "purpose": "Discovers Git repositories under SEARCH_DIR, pruning IGNORE_DIRS and nested .git directories, then reports working-tree changes and ahead/behind status against each branch's upstream, followed by a summary.",
-      "invocation": "./local/git-checker.sh [-c|--config-file FILE] [-h|--help]",
+      "invocation": "./all/git-checker.sh [-c|--config-file FILE] [-h|--help]",
       "arguments": [
         {
           "name": "-h|--help",
@@ -97,7 +97,7 @@
       "id": "git-checker-help",
       "command": [
         "bash",
-        "local/git-checker.sh",
+        "all/git-checker.sh",
         "--help"
       ],
       "expected_exit": 0
@@ -106,7 +106,7 @@
       "id": "git-checker-missing-config-value",
       "command": [
         "bash",
-        "local/git-checker.sh",
+        "all/git-checker.sh",
         "-c"
       ],
       "expected_exit": 2

@@ -2,13 +2,15 @@
 
 ## 1. Scope and conventions
 
-This plan covers the six root scripts (`install.sh`, `uninstall.sh`, `backup.sh`,
-`arch-maintenance.sh`, `maintenance-reminder.sh`, `git-checker.sh`) and the shared
-`config` template. `Convenience/`, `Maintenance/`, and `System/` are empty;
-`Style/` holds only CSS/pywal assets, so there is nothing to test there.
+This plan covers the root installer and uninstaller (`install.sh`,
+`uninstall.sh`), the four suite scripts in `all/` (`backup.sh`,
+`arch-maintenance.sh`, `maintenance-reminder.sh`, `git-checker.sh`), and the
+config templates (`local/config` and `remote/config`). `Style/` holds only
+CSS/pywal assets, so there is nothing to test there.
 
-This repository intentionally has **no automated test suite**. Verification is by
-**manual smoke checks** in a pseudo-terminal (`script -q /dev/null -c '...'`,
+The dependency-free Bash suite in `tests/` automates the scenarios below; run
+`bash tests/run.sh`. Manual verification remains useful for behavior the harness
+cannot cover, especially in a pseudo-terminal (`script -q /dev/null -c '...'`,
 tmux, or an interactive terminal), because `arch-maintenance.sh` branches on
 `[[ -t 1 ]]` for colored output. Every scenario makes **one observable
 assertion**. Run nothing against the real `$HOME`, real `/usr/local/bin`, or a
@@ -255,17 +257,10 @@ acceptable. Run as a normal user unless testing root refusal.
     `arch-maintenance.sh -c $S/gcfg` expect it to show `$S/gcfg`.
 
 <!-- AI-generated documentation (not reviewed by a human) -->
-### 4.3 arch-server-maintenance.sh
+### 4.3 Maintenance completion
 
-Shim `pacman`, `checkupdates`, `paccache`, `systemctl`, `journalctl`, `btrfs`,
-`findmnt`, `fwupdmgr`, and `GIT_CHECKER`; point `BACKUP_DIR` and `STATE_DIR`
-into the scratch tree. Run as a normal user.
-
-1. **Completion clears pending.** Seed `$S/state/pending` and an old
-   `last-reminder`, then run to completion. Expect `MAINTENANCE COMPLETE` and no
-   `pending` file.
-2. **Completion refreshes timestamp.** Same setup. Expect `last-reminder` to
-   contain the current epoch rather than the old value.
+Completion behavior is covered by `tests/test_arch_maintenance_completion.sh`: a
+completed run clears the `pending` marker and refreshes `last-reminder`.
 
 ## 5. Gaps and latent bugs worth pinning down
 
@@ -281,27 +276,22 @@ regression expectation.
 3. `git-checker.sh` returns the dirty flag regardless of ahead/behind status,
    so those repos count as clean; the script also always exits 0, so
    `arch-maintenance.sh` cannot see failures from the real checker (47, 48, 66).
-4. `uninstall.sh` deletes files in nested directories of the current working
-   directory instead of removing installed scripts from `/usr/local/bin`
-   (scenarios 17–20).
-5. The `config` template's header comment still says `config.conf`; the scripts
-   and README use `config`. Documentation-only.
-6. `XDG_CONFIG_HOME` inherited through `sudo` may point deployment at root's
+4. `XDG_CONFIG_HOME` inherited through `sudo` may point deployment at root's
    config directory rather than the invoking user's (scenario 15).
-7. `IGNORE_DIRS` matching depends on exact `find` output paths; trailing slashes,
+5. `IGNORE_DIRS` matching depends on exact `find` output paths; trailing slashes,
    relative entries, and symlinks break pruning (scenario 54).
-8. Invalid `DAYS_DUE` falls back to a hardcoded `6` rather than the configured
+6. Invalid `DAYS_DUE` falls back to a hardcoded `6` rather than the configured
    default (scenario 34).
-9. An empty `SERVER_USER` disables remote checks but is undocumented
+7. An empty `SERVER_USER` disables remote checks but is undocumented
    (scenario 39).
-10. The Timeshift age warning hardcodes "30 days" instead of using
-    `MAX_SNAPSHOT_AGE_DAYS` (scenario 64).
-11. Real backups need `pv`, which README does not list under Requirements; shim
-    it or confirm it is installed (scenario 23).
-12. The `ARCHIVE_HEADER` value is interpolated into a regex unescaped during
+8. The Timeshift age warning hardcodes "30 days" instead of using
+   `MAX_SNAPSHOT_AGE_DAYS` (scenario 64).
+9. Real backups need `pv`, which README does not list under Requirements; shim
+   it or confirm it is installed (scenario 23).
+10. The `ARCHIVE_HEADER` value is interpolated into a regex unescaped during
     backup-freshness matching; a header containing regex metacharacters may
     match unintended files.
-13. Hard to test without heavier seams: the infinite
+11. Hard to test without heavier seams: the infinite
     `--wait-for-notification-daemon` loop, real SSH/`SSH_TIMEOUT` semantics, and
     desktop notification delivery. Assert shim logs/stderr instead.
 
