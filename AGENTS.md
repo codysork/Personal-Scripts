@@ -137,3 +137,8 @@ Conventions:
 4. `tests/run.sh` exits non-zero when any assertion fails.
 5. Keep the `AI-generated code (unreviewed by a human)` marker directly above
    every new function.
+
+<!-- AI-generated documentation (not reviewed by a human) -->
+## Workflow
+
+The repository workflow is defined in [WORKFLOW.md](WORKFLOW.md).
